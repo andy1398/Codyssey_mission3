@@ -105,3 +105,34 @@ JSON 파일을 읽어오거나 콘솔 화면에 문자를 출력하는 I/O 작�
 
 6. 3. UNDECIDED라는 상태를 따로 만들어 실패(FAIL)로 처리
 컴퓨터의 64비트 부동소수점(IEEE 754) 연산 특성상 0.9와 0.8999999999999999처럼 미세한 이진수 누적 오차가 발생한다. 만약 단순 > 비교를 사용하면 컴퓨터의 미세 오차 때문에 잘못된 필터가 우세하다고 오판할 수 있다. 
+
+6. 4. 대형 패턴 처리 시 문제점과 최적화 방안은?
+순수 파이썬 이중 for 루프 속도 대폭 저하 (성능 병목).
+파이썬 2차원 리스트(list[list]) 객체 오버헤드로 인한 메모리 파편화 및 CPU L1/L2 캐시 미스(Cache Miss) 증가.
+
+2차원 리스트 접근(a[r][c])을 연속된 1차원 배열(a[i])로 변경하여 메모리 지역성(Locality) 확보.
+NumPy / Vectorization 적용: C-level 연속 메모리 연산 및 SIMD(Single Instruction Multiple Data) 명령어를 활용하여 이중 루프 제거.
+
+6. 5. CPU 직렬 처리 vs NPU 병렬 처리 관점에서의 대규모 MAC 병목 지점은?
+
+CPU (직렬 처리): CPU는 강력한 단일 코어 제어 로직을 가졌으나 ALU 수가 적어, 1000×1000 연산 시 100만 번의 순차적 Instruction Cycle(Fetch-Decode-Execute)을 거치는 **"연산 자체의 연쇄 병목(Compute-bound)"**이 발생함.
+NPU (병렬 처리): NPU는 수천 개의 MAC 연산기(Systolic Array)를 물리적으로 배치하여 1000×1000 곱셈을 한 번에(Parallel) 수행함. 따라서 NPU에서의 병목은 연산 속도가 아니라, **"대용량 가중치/입력 데이터를 SRAM/DRAM 메모리에서 MAC 연산기 배열로 퍼나르는 대역폭 병목(Memory Bandwidth-bound / Von-Neumann Bottleneck)"**으로 이동함.
+
+6. 6. 만약 data.json에 새로운 라벨(예: 'o')이 추가된다면 확장 순서는?
+
+SON의 expected에 'o', 'circle', 'O' 등 다양한 형태로 들어올 수 있는 문자열을 내부에 정의할 표준 라벨인 "Circle"로 변환하도록 normalize_label() 매핑 로직을 추가합니다.
+
+# 예: 'o', 'circle' 입력 시 "Circle"로 변환
+if clean_label in ["o", "circle", "0"]:
+    return "Circle"
+
+Cross 점수 vs X 점수 2개만 1:1로 비교하던 방식에서, 입력된 모든 필터 점수 중 최댓값(Argmax)을 찾는 방식으로 로직을 확장합니다.
+점수 목록: {"Cross": score_cross, "X": score_x, "Circle": score_circle}
+판정 규칙:
+점수가 가장 높은 필터 라벨을 최종 prediction으로 선택
+단, 1위와 2위 점수의 차이가 허용 오차 ϵ(10^−9) 미만이면 기존처럼 "UNDECIDED" 반환
+
+각 패턴을 테스트할 때 2개 필터만 돌리던 루프를 Circle 필터를 포함한 모든 필터에 대해 MAC 연산을 수행하도록 수정합니다.
+
+filters 영역의 size_N 하위에 새로운 필터 객체("circle": [[...]])를 정의합니다.
+patterns 영역에 기댓값이 "o"인 테스트 케이스를 추가하여 검증합니다.
