@@ -2,18 +2,21 @@
 #행 수/열 수 불일치, 숫자 파싱 실패 시 안내 문구를 출력하고 재입력을 유도해야 한다.
 #예: “입력 형식 오류: 각 줄에 3개의 숫자를 공백으로 구분해 입력하세요.”
 
+# 사용자 입력 처리 & 예외 처리 (재입력 유도 로직)
+# 행 수/열 수 불일치, 숫자 파싱 실패 시 안내 문구를 출력하고 재입력을 유도해야 한다.
+# 예: “입력 형식 오류: 각 줄에 3개의 숫자를 공백으로 구분해 입력하세요.”
 
 class Handler:
     
     @staticmethod
-    def except_row(arr: list) -> bool:
-        """행(줄) 수가 3개인지 검증"""
-        return len(arr) == 3
+    def except_row(arr: list, expected_n: int = 3) -> bool:
+        """행(줄) 수가 expected_n개인지 검증"""
+        return len(arr) == expected_n
 
     @staticmethod
-    def except_col(row_list: list) -> bool:
-        """한 행의 열(요소) 개수가 3개인지 검증"""
-        return len(row_list) == 3
+    def except_col(row_list: list, expected_n: int = 3) -> bool:
+        """한 행의 열(요소) 개수가 expected_n개인지 검증"""
+        return len(row_list) == expected_n
 
     @staticmethod
     def except_Parsing(part_str: str) -> float:
@@ -21,9 +24,12 @@ class Handler:
         return float(part_str)
 
     @staticmethod
-    def except_reinput():
+    def except_reinput(msg: str = None):
         """재입력 안내 문구 출력"""
-        print("입력 형식 오류: 각 줄에 3개의 숫자를 공백으로 구분해 3줄 입력하세요.")
+        if msg:
+            print(f"입력 형식 오류: {msg}")
+        else:
+            print("입력 형식 오류: 각 줄에 3개의 숫자를 공백으로 구분해 입력하세요.")
         print("다시 입력해 주세요:\n")
     
     @classmethod
@@ -61,7 +67,6 @@ class Handler:
 
         return True
     
-    
     @classmethod
     def get_nXn_input(cls, prompt_msg: str, n: int) -> list[list[float]]:
         """
@@ -77,7 +82,7 @@ class Handler:
                 line = input().strip()
                 parts = line.split()
                 
-                # 1. 열 개수 1차 검증 (expected_n=n 으로 수정)
+                # 1. 열 개수 1차 검증
                 if not cls.except_col(parts, expected_n=n):
                     parse_error = True
                     break
